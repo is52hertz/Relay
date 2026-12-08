@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 22
-- **Last Active**: 2026-12-08
+- **Total Sessions**: 23
+- **Last Active**: 2026-12-09
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~932 | Active |
+| `journal-1.md` | ~965 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 23 | 2026-12-09 | Summon active window from another display when CursorLite runs | `3861820` | `feat/cursorlite-cursor-display` |
 | 22 | 2026-12-08 | Relay foreground selection handoff | `a6a1c1a` | `feat/cursorlite-window-intent` |
 | 21 | 2026-06-27 | Lower minimum macOS deployment target to 15.0 + v1.1 | `14c95f0`, `c9382a5`, `9f0c99a` | `feat/lower-macos-deployment-target` |
 | 20 | 2026-06-27 | GitHub CI release pipeline (auto-release on main merge) + v1.0 | `069316f`, `cc863da`, `366ae46`, `6194762` | `feat/ci-release-pipeline` |
