@@ -897,3 +897,36 @@ Added a Menu Bar Icon picker to Settings → Personalization: 4 preset SF Symbol
 ### Next Steps
 
 - None - task complete
+
+
+## Session 22: Relay foreground selection handoff
+
+**Date**: 2026-12-08
+**Task**: Relay foreground selection handoff
+**Branch**: `feat/cursorlite-window-intent`
+
+### Summary
+
+Validated the optional launch/focus notification contract with a local release build and all 45 Relay unit tests.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `a6a1c1a` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
