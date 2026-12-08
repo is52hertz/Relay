@@ -78,6 +78,14 @@ final class AppActivationService {
         case .markInvalid:
             break // App 失效的 UI 标记在 PR4；执行层无副作用。
         case .launch, .focus:
+            if !NSRunningApplication.runningApplications(withBundleIdentifier: "local.cursorlite.CursorLite").isEmpty {
+                DistributedNotificationCenter.default().postNotificationName(
+                    Notification.Name("cn.Teethe.Relay.foregroundSelection.v1"),
+                    object: app.bundleIdentifier,
+                    userInfo: ["uptime": ProcessInfo.processInfo.systemUptime],
+                    deliverImmediately: true
+                )
+            }
             bringToFront(app)
         case .launchWithoutFocus:
             launchWithoutFocus(app)
