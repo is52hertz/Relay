@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/app/architecture.md", "reason": "Verify pure decision vs MainActor service boundary"}
+{"file": ".trellis/spec/app/system-integration.md", "reason": "Verify optional CursorLite contract and zero-prompt AX posture"}

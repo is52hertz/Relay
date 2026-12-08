@@ -38,24 +38,82 @@ final class AppActivationService {
         cycleStates[bundleID] = nil
     }
 
+    private static let cursorLiteBundleID = "local.cursorlite.CursorLite"
+
+    private var isCursorLiteRunning: Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: Self.cursorLiteBundleID).isEmpty
+    }
+
     // MARK: - 运行态判定
 
     /// PRD D8：「前台」要求有可见窗口（后台 = 用户看不到 / 无可见窗口）。
     /// 目标为当前活跃 App 时，且 AX 已信任，再问 WindowMinimizer 是否有可见（未最小化）窗口：
     /// 有 → .frontmost；全部最小化 / 0 窗口 → .running（后台，命中默认 focus → D7 取消最小化并置前）。
-    /// AX 未信任 / 读取失败 → 与今日一致：活跃 App 即 .frontmost（全最小化未切换的场景为已知局限）。
-    /// 绝不在此为 AX 弹窗（与 D7 一致）。
+    /// 联动 CursorLite：若目标虽为活跃 App，但其最前可见窗口与当前光标位于不同显示器，
+    /// 同样归为 .running（走 focus + 通知 CursorLite 搬到光标所在屏；已在同屏再按才触发隐藏/最小化）。
+    /// AX 未信任 / 读取失败 / CursorLite 未运行 → 回退活跃即 .frontmost。绝不在此为 AX 弹窗。
     func runtimeState(for app: TargetApp) -> AppActivationDecision.RuntimeState {
         guard resolver.isInstalled(app) else { return .notInstalled }
         let instances = resolver.runningInstances(of: app)
         guard !instances.isEmpty else { return .notRunning }
         let frontBundleID = workspace.frontmostApplication?.bundleIdentifier
         guard frontBundleID == app.bundleIdentifier else { return .running }
+        let pid = instances.first?.processIdentifier
         // 目标是当前活跃 App：仅在 AX 已信任时按「是否有可见窗口」细分前台/后台。
-        if minimizer.isTrusted, let pid = instances.first?.processIdentifier {
-            return minimizer.hasVisibleWindow(ofPID: pid) ? .frontmost : .running
+        if minimizer.isTrusted, let pid {
+            if !minimizer.hasVisibleWindow(ofPID: pid) {
+                return .running
+            }
+        }
+        if isCursorLiteRunning, let pid, isFrontWindowOnAnotherDisplayFromCursor(ofPID: pid) {
+            return .running
         }
         return .frontmost
+    }
+
+    /// 目标进程的最前可见窗口是否明确与当前鼠标光标位于不同的独立显示器上（纯 Quartz 全局坐标）。
+    /// 优先取 AX 焦点窗口（已授权时），否则取公开 CGWindowList 最前普通/模态窗口；无法判定时保守返回 `false`。
+    private func isFrontWindowOnAnotherDisplayFromCursor(ofPID pid: pid_t) -> Bool {
+        let displays = NSScreen.screens.compactMap { screen -> CGRect? in
+            guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
+                  CGDisplayIsActive(id) != 0,
+                  CGDisplayMirrorsDisplay(id) == kCGNullDirectDisplay else {
+                return nil
+            }
+            return CGDisplayBounds(id)
+        }
+        guard displays.count >= 2,
+              let cursor = CGEvent(source: nil)?.location,
+              let frame = minimizer.focusedWindowBounds(ofPID: pid) ?? frontOnScreenWindowBounds(ofPID: pid) else {
+            return false
+        }
+        return AppActivationDecision.isOnAnotherDisplay(
+            windowFrame: frame,
+            cursorLocation: cursor,
+            displayBounds: displays
+        )
+    }
+
+    private func frontOnScreenWindowBounds(ofPID pid: pid_t) -> CGRect? {
+        guard let entries = CGWindowListCopyWindowInfo(
+            [.optionOnScreenOnly, .excludeDesktopElements],
+            kCGNullWindowID
+        ) as? [[String: Any]] else {
+            return nil
+        }
+        let modalLayer = Int(CGWindowLevelForKey(.modalPanelWindow))
+        for entry in entries where entry[kCGWindowOwnerPID as String] as? pid_t == pid {
+            guard let layer = entry[kCGWindowLayer as String] as? Int,
+                  layer == 0 || layer == modalLayer,
+                  let alpha = entry[kCGWindowAlpha as String] as? Double, alpha > 0.01,
+                  let dict = entry[kCGWindowBounds as String] as? NSDictionary,
+                  let rect = CGRect(dictionaryRepresentation: dict),
+                  rect.width >= 40, rect.height >= 24 else {
+                continue
+            }
+            return rect
+        }
+        return nil
     }
 
     // MARK: - 主入口
@@ -78,7 +136,7 @@ final class AppActivationService {
         case .markInvalid:
             break // App 失效的 UI 标记在 PR4；执行层无副作用。
         case .launch, .focus:
-            if !NSRunningApplication.runningApplications(withBundleIdentifier: "local.cursorlite.CursorLite").isEmpty {
+            if isCursorLiteRunning {
                 DistributedNotificationCenter.default().postNotificationName(
                     Notification.Name("cn.Teethe.Relay.foregroundSelection.v1"),
                     object: app.bundleIdentifier,

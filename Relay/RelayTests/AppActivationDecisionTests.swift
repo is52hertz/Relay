@@ -6,6 +6,7 @@
 //  以及现已接入的后台三态（focus / showWithoutFocus / minimize）与前台 minimize。
 //
 
+import CoreGraphics
 import Foundation
 import Testing
 @testable import Relay
@@ -93,5 +94,62 @@ struct AppActivationDecisionTests {
         #expect(AppActivationDecision.action(for: .notRunning, config: focusOnly) == .none)
         #expect(AppActivationDecision.action(for: .running, config: focusOnly) == .focus)
         #expect(AppActivationDecision.action(for: .frontmost, config: focusOnly) == .none)
+    }
+
+    @Test func cursorDisplayPresenceDistinguishesSameAndOtherDisplays() {
+        let builtIn = CGRect(x: 0, y: 0, width: 1800, height: 1169)
+        let studio = CGRect(x: 1800, y: -271, width: 2560, height: 1440)
+        let displays = [builtIn, studio]
+        let windowOnBuiltIn = CGRect(x: 200, y: 120, width: 1200, height: 800)
+
+        // 光标已滑到外屏、活跃窗口仍在内建屏 → 位于另一块屏（应走召唤而非隐藏）。
+        #expect(AppActivationDecision.isOnAnotherDisplay(
+            windowFrame: windowOnBuiltIn,
+            cursorLocation: CGPoint(x: 2600, y: 400),
+            displayBounds: displays
+        ))
+        // 光标与窗口同在内建屏 → 不算另一块屏（维持 .frontmost 正常隐藏/最小化）。
+        #expect(!AppActivationDecision.isOnAnotherDisplay(
+            windowFrame: windowOnBuiltIn,
+            cursorLocation: CGPoint(x: 700, y: 500),
+            displayBounds: displays
+        ))
+        // 窗口半截超出左边界导致中心落在屏外，但重叠面积在内建屏 → 仍按内建屏判定。
+        let overhangingBuiltIn = CGRect(x: -500, y: 200, width: 800, height: 600)
+        #expect(AppActivationDecision.isOnAnotherDisplay(
+            windowFrame: overhangingBuiltIn,
+            cursorLocation: CGPoint(x: 2600, y: 400),
+            displayBounds: displays
+        ))
+        #expect(!AppActivationDecision.isOnAnotherDisplay(
+            windowFrame: overhangingBuiltIn,
+            cursorLocation: CGPoint(x: 200, y: 400),
+            displayBounds: displays
+        ))
+    }
+
+    @Test func cursorDisplayPresenceFailsSafeToSameDisplayWhenAmbiguous() {
+        let builtIn = CGRect(x: 0, y: 0, width: 1800, height: 1169)
+        let studio = CGRect(x: 1800, y: -271, width: 2560, height: 1440)
+        let windowOnBuiltIn = CGRect(x: 200, y: 120, width: 1200, height: 800)
+
+        // 单屏模式：一律返回 false。
+        #expect(!AppActivationDecision.isOnAnotherDisplay(
+            windowFrame: windowOnBuiltIn,
+            cursorLocation: CGPoint(x: 700, y: 500),
+            displayBounds: [builtIn]
+        ))
+        // 光标越界：保守返回 false。
+        #expect(!AppActivationDecision.isOnAnotherDisplay(
+            windowFrame: windowOnBuiltIn,
+            cursorLocation: CGPoint(x: -50, y: -50),
+            displayBounds: [builtIn, studio]
+        ))
+        // 窗口与任何显示器都无交集：保守返回 false。
+        #expect(!AppActivationDecision.isOnAnotherDisplay(
+            windowFrame: CGRect(x: 9000, y: 9000, width: 400, height: 300),
+            cursorLocation: CGPoint(x: 2600, y: 400),
+            displayBounds: [builtIn, studio]
+        ))
     }
 }

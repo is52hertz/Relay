@@ -930,3 +930,36 @@ Validated the optional launch/focus notification contract with a local release b
 ### Next Steps
 
 - None - task complete
+
+
+## Session 23: Summon active window from another display when CursorLite runs
+
+**Date**: 2026-12-09
+**Task**: Summon active window from another display when CursorLite runs
+**Branch**: `feat/cursorlite-cursor-display`
+
+### Summary
+
+Treat an active app whose frontmost window sits on another display from the cursor as .running when CursorLite is active so the first press summons it and the second press hides/minimizes; fail safe to .frontmost otherwise.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `3861820` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

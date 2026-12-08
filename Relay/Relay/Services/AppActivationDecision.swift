@@ -6,6 +6,7 @@
 //  按 ActivationConfig 的三段（未启动/后台/前台）映射到原子动作。
 //
 
+import CoreGraphics
 import Foundation
 
 nonisolated enum AppActivationDecision {
@@ -65,5 +66,35 @@ nonisolated enum AppActivationDecision {
             case .cycleWindowsThenHide: return .cycleWindowsOrHide
             }
         }
+    }
+
+    /// 跨屏存在性纯判定（联动 CursorLite 用）：目标窗口与当前光标是否明确位于不同的活跃显示器上。
+    /// 失败安全（fail-safe）：单屏、光标越界或窗口与所有显示器无交集时一律返回 `false`，保持原 `.frontmost` 分类。
+    static func isOnAnotherDisplay(
+        windowFrame: CGRect,
+        cursorLocation: CGPoint,
+        displayBounds: [CGRect]
+    ) -> Bool {
+        guard displayBounds.count >= 2,
+              let cursorDisplay = displayBounds.firstIndex(where: { $0.contains(cursorLocation) }) else {
+            return false
+        }
+        let center = CGPoint(x: windowFrame.midX, y: windowFrame.midY)
+        let windowDisplay: Int?
+        if let hit = displayBounds.firstIndex(where: { $0.contains(center) }) {
+            windowDisplay = hit
+        } else {
+            windowDisplay = displayBounds.enumerated()
+                .map { index, bounds -> (Int, CGFloat) in
+                    let overlap = windowFrame.intersection(bounds)
+                    let area = overlap.isNull ? 0 : overlap.width * overlap.height
+                    return (index, area)
+                }
+                .filter { $0.1 > 0 }
+                .max(by: { $0.1 < $1.1 })?
+                .0
+        }
+        guard let windowDisplay else { return false }
+        return windowDisplay != cursorDisplay
     }
 }
