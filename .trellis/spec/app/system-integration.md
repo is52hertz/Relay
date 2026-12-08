@@ -140,3 +140,7 @@ Rules that both must follow:
 `LSUIElement = YES`, deployment target `26.5`. No paid Apple Developer account — local/self-use;
 not MAS. Adding the `KeyboardShortcuts` SPM package required manual `project.pbxproj` edits
 (package reference, product dependency, frameworks phase) — IDs use a `DEADBEEF…` prefix.
+
+## Optional CursorLite integration
+
+Only the resolved foreground launch and focus actions post `cn.Teethe.Relay.foregroundSelection.v1` to the current login session before opening the app. The object is the target bundle identifier and `userInfo["uptime"]` is monotonic seconds. Send only when `local.cursorlite.CursorLite` is already running. Keep this at the decision boundary: background launches, window cycling and temporary focus changes share underlying helpers but must not summon windows.
