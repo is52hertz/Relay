@@ -136,6 +136,33 @@ final class WindowMinimizer {
         CFEqual(a, b)
     }
 
+    /// 读给定 pid 的焦点/主窗口在全局 Quartz 坐标系下的外框（机会式，绝不弹 AX 权限）。
+    /// 未信任、无焦点窗口或已最小化时返回 `nil`，由调用方回退公开 WindowServer 几何或保持原分类。
+    func focusedWindowBounds(ofPID pid: pid_t) -> CGRect? {
+        guard isTrusted else { return nil }
+        let appElement = AXUIElementCreateApplication(pid)
+        guard let window = focusedOrMainWindow(of: appElement), !isWindowMinimized(window) else {
+            return nil
+        }
+        var posRef: CFTypeRef?
+        var sizeRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &posRef) == .success,
+              AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &sizeRef) == .success,
+              let posRef, let sizeRef,
+              CFGetTypeID(posRef) == AXValueGetTypeID(),
+              CFGetTypeID(sizeRef) == AXValueGetTypeID() else {
+            return nil
+        }
+        var origin = CGPoint.zero
+        var size = CGSize.zero
+        guard AXValueGetValue((posRef as! AXValue), .cgPoint, &origin),
+              AXValueGetValue((sizeRef as! AXValue), .cgSize, &size),
+              size.width > 0, size.height > 0 else {
+            return nil
+        }
+        return CGRect(origin: origin, size: size)
+    }
+
     /// 读 kAXFocusedWindowAttribute，失败回退 kAXMainWindowAttribute。
     private func focusedOrMainWindow(of appElement: AXUIElement) -> AXUIElement? {
         if let window = copyWindowAttribute(kAXFocusedWindowAttribute, from: appElement) {
