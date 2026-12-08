@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/app/architecture.md", "reason": "Keep geometry decision pure and nonisolated while side-effecting runtime queries stay in AppActivationService"}
+{"file": ".trellis/spec/app/system-integration.md", "reason": "Confine AX reads to WindowMinimizer without prompting and gate companion behavior on CursorLite running"}
