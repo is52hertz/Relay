@@ -50,6 +50,12 @@ final class AppActivationService {
         return settings?.object(forKey: "SummonRelayWindows") as? Bool ?? true
     }
 
+    /// 用户在 CursorLite 中为该 App 单独设置了位置（留在原屏 / 固定在某屏）：它不会被搬到光标所在屏，
+    /// 因此窗口在另一屏时仍按前台处理，否则热键既不搬窗也不隐藏。
+    private func hasCursorLitePlacement(_ bundleID: String) -> Bool {
+        UserDefaults(suiteName: Self.cursorLiteBundleID)?.dictionary(forKey: "AppPlacements")?[bundleID] != nil
+    }
+
     // MARK: - 运行态判定
 
     /// PRD D8：「前台」要求有可见窗口（后台 = 用户看不到 / 无可见窗口）。
@@ -71,7 +77,7 @@ final class AppActivationService {
                 return .running
             }
         }
-        if cursorLiteSummonsWindows, let pid, isFrontWindowOnAnotherDisplayFromCursor(ofPID: pid) {
+        if cursorLiteSummonsWindows, !hasCursorLitePlacement(app.bundleIdentifier), let pid, isFrontWindowOnAnotherDisplayFromCursor(ofPID: pid) {
             return .running
         }
         return .frontmost
