@@ -40,8 +40,14 @@ final class AppActivationService {
 
     private static let cursorLiteBundleID = "local.cursorlite.CursorLite"
 
-    private var isCursorLiteRunning: Bool {
-        !NSRunningApplication.runningApplications(withBundleIdentifier: Self.cursorLiteBundleID).isEmpty
+    /// CursorLite 正在运行，且用户没有在其菜单里关闭 Relay 的窗口召唤。
+    /// 关闭后它会忽略通知，必须按未运行处理，否则热键既不搬窗也不隐藏。旧版没有此设置 → 视为开启。
+    private var cursorLiteSummonsWindows: Bool {
+        guard !NSRunningApplication.runningApplications(withBundleIdentifier: Self.cursorLiteBundleID).isEmpty else {
+            return false
+        }
+        let settings = UserDefaults(suiteName: Self.cursorLiteBundleID)
+        return settings?.object(forKey: "SummonRelayWindows") as? Bool ?? true
     }
 
     // MARK: - 运行态判定
@@ -51,7 +57,7 @@ final class AppActivationService {
     /// 有 → .frontmost；全部最小化 / 0 窗口 → .running（后台，命中默认 focus → D7 取消最小化并置前）。
     /// 联动 CursorLite：若目标虽为活跃 App，但其最前可见窗口与当前光标位于不同显示器，
     /// 同样归为 .running（走 focus + 通知 CursorLite 搬到光标所在屏；已在同屏再按才触发隐藏/最小化）。
-    /// AX 未信任 / 读取失败 / CursorLite 未运行 → 回退活跃即 .frontmost。绝不在此为 AX 弹窗。
+    /// AX 未信任 / 读取失败 / CursorLite 未运行或已关闭 Relay 召唤 → 回退活跃即 .frontmost。绝不在此为 AX 弹窗。
     func runtimeState(for app: TargetApp) -> AppActivationDecision.RuntimeState {
         guard resolver.isInstalled(app) else { return .notInstalled }
         let instances = resolver.runningInstances(of: app)
@@ -65,7 +71,7 @@ final class AppActivationService {
                 return .running
             }
         }
-        if isCursorLiteRunning, let pid, isFrontWindowOnAnotherDisplayFromCursor(ofPID: pid) {
+        if cursorLiteSummonsWindows, let pid, isFrontWindowOnAnotherDisplayFromCursor(ofPID: pid) {
             return .running
         }
         return .frontmost
@@ -136,7 +142,7 @@ final class AppActivationService {
         case .markInvalid:
             break // App 失效的 UI 标记在 PR4；执行层无副作用。
         case .launch, .focus:
-            if isCursorLiteRunning {
+            if cursorLiteSummonsWindows {
                 DistributedNotificationCenter.default().postNotificationName(
                     Notification.Name("cn.Teethe.Relay.foregroundSelection.v1"),
                     object: app.bundleIdentifier,
